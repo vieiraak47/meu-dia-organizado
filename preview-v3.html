@@ -240,7 +240,7 @@ async function refreshTaskRows(uid){
   taskBaseline=new Map(tasks.map(t=>[String(t.id),taskSignature(t)]));saveLocalOnly();
   if(changed){render();setSyncLabel('Recebidas '+(data||[]).filter(r=>!r.deleted).length+' tarefas da nuvem')}else setSyncLabel('Consulta concluída: '+(data||[]).filter(r=>!r.deleted).length+' tarefas na nuvem');
   if(pendingTaskIds.size)queueCloudSave();
- }finally{taskRefreshBusy=false;if(taskRefreshPending){taskRefreshPending=false;setTimeout(()=>refreshTaskRows(uid),300)}}
+ }finally{taskRefreshBusy=false;if(taskRefreshPending&&!cloudBusy&&!cloudSaveTimer){taskRefreshPending=false;setTimeout(()=>refreshTaskRows(uid),300)}}
 }
 
 function applyCloudData(data){if(!data||typeof data!=='object')return;habits=Array.isArray(data.habits)?data.habits:habits;checks=data.checks&&typeof data.checks==='object'?data.checks:checks;goals=Array.isArray(data.goals)?data.goals:goals;localStorage.setItem(storagePrefix+'habits',JSON.stringify(habits));localStorage.setItem(storagePrefix+'checks',JSON.stringify(checks));localStorage.setItem(storagePrefix+'goals',JSON.stringify(goals));render()}
@@ -265,7 +265,7 @@ function queueCloudSave(){
   cloudSaveTimer=null;if(cloudBusy){cloudPending=true;return}cloudBusy=true;const uid=currentUser?.id;
   try{if(uid){setSyncLabel('Sincronizando tarefas...');await flushTaskChanges(uid);await writeCloudSnapshot(uid);if(currentUser?.id===uid)setSyncLabel('Sincronizado com a nuvem')}}
   catch(err){console.error('Falha ao salvar na nuvem:',err);setSyncLabel('Erro na nuvem: dados preservados neste aparelho')}
-  finally{cloudBusy=false;if(cloudPending){cloudPending=false;queueCloudSave()}else if(cloudRefreshPending){cloudRefreshPending=false;setTimeout(()=>refreshCloudSnapshot(uid),250)}}
+  finally{cloudBusy=false;if(cloudPending){cloudPending=false;queueCloudSave()}else{if(taskRefreshPending){taskRefreshPending=false;setTimeout(()=>refreshTaskRows(uid),250)}if(cloudRefreshPending){cloudRefreshPending=false;setTimeout(()=>refreshCloudSnapshot(uid),350)}}}
  },700)
 }
 function showSignedOut(){window.accountLoaded=false;currentUser=null;clearTimeout(cloudSaveTimer);cloudSaveTimer=null;if(realtimeChannel){supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null}if(window.mdoTaskPoll){clearInterval(window.mdoTaskPoll);window.mdoTaskPoll=null}lastCloudUpdatedAt=null;taskBaseline=new Map();pendingTaskIds=new Set();taskTombstones={};$('appRoot').style.display='none';document.querySelector('.tabs').style.display='none';$('authGate').style.display='grid';setAuthMode('login')}
