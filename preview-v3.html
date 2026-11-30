@@ -238,8 +238,7 @@ async function refreshTaskRows(uid){
   for(const [id] of localMap)if(!remoteIds.has(id))pendingTaskIds.add(id);
   Object.keys(taskTombstones).forEach(id=>{if(!remoteIds.has(id))pendingTaskIds.add(id)});
   taskBaseline=new Map(tasks.map(t=>[String(t.id),taskSignature(t)]));saveLocalOnly();
-  if(changed){render();setSyncLabel('Recebidas '+(data||[]).filter(r=>!r.deleted).length+' tarefas da nuvem')}else setSyncLabel('Consulta concluída: '+(data||[]).filter(r=>!r.deleted).length+' tarefas na nuvem');
-  if(pendingTaskIds.size)queueCloudSave();
+  if(changed){render();setSyncLabel('Tarefas atualizadas')}
  }finally{taskRefreshBusy=false;if(taskRefreshPending&&!cloudBusy&&!cloudSaveTimer){taskRefreshPending=false;setTimeout(()=>refreshTaskRows(uid),300)}}
 }
 
