@@ -148,7 +148,7 @@ async function loadAccountData(){
   await flushTaskChanges(uid);
   await writeCloudSnapshot(uid);
   const probe=remoteRows.find(r=>r.task?.name==='TESTE V23 TABLET'&&!r.deleted);
-  window.mdoTaskDiagnostic='Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta');
+  window.mdoTaskDiagnostic='ID da sessão: '+uid+' · Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta');
   setSyncLabel('Conta conectada');
  }catch(err){console.error('Falha na sincronização inicial:',err);setSyncLabel('Erro ao ler nuvem: '+(err.message||String(err)).slice(0,110))}
 }
