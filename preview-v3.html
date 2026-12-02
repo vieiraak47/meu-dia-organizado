@@ -148,7 +148,8 @@ async function loadAccountData(){
   await flushTaskChanges(uid);
   await writeCloudSnapshot(uid);
   const probe=remoteRows.find(r=>r.task?.name==='TESTE V23 TABLET'&&!r.deleted);
-  setSyncLabel('Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta'));
+  window.mdoTaskDiagnostic='Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta');
+  setSyncLabel('Conta conectada');
  }catch(err){console.error('Falha na sincronização inicial:',err);setSyncLabel('Erro ao ler nuvem: '+(err.message||String(err)).slice(0,110))}
 }
 
@@ -179,7 +180,8 @@ window.mdoLogout=()=>{const btn=$('logoutBtn');if(btn.disabled)return;btn.disabl
 async function activateAccount(session){if(currentUser?.id===session.user.id&&window.accountLoaded)return;currentUser=session.user;window.accountLoaded=true;$('authGate').style.display='none';$('appRoot').style.display='block';document.querySelector('.tabs').style.display='flex';await loadAccountData();if(currentUser?.id!==session.user.id)return;startRealtimeSync(session.user.id);startTaskPolling(session.user.id);try{const {data}=await supabaseClient.from('profiles').select('id').eq('id',currentUser.id).maybeSingle();if(!data){const {error}=await supabaseClient.from('profiles').insert({id:currentUser.id,name:currentUser.user_metadata?.name||''});if(error)console.warn('Perfil não criado:',error.message)}}catch(err){console.warn('Perfil:',err.message)}}
 let cloudSaveTimer=null,cloudBusy=false,cloudPending=false,realtimeChannel=null,cloudRefreshBusy=false,cloudRefreshPending=false,lastCloudUpdatedAt=null;
 let taskBaseline=new Map(),pendingTaskIds=new Set(),taskTombstones={},taskRefreshBusy=false,taskRefreshPending=false;
-function setSyncLabel(message){const el=$('syncStatus');if(el)el.textContent=message}
+window.mdoTaskDiagnostic=window.mdoTaskDiagnostic||'';
+function setSyncLabel(message){const el=$('syncStatus');if(el)el.textContent=window.mdoTaskDiagnostic?message+' | '+window.mdoTaskDiagnostic:message}
 function taskSignature(task){const copy={...task};delete copy._syncUpdatedAt;return JSON.stringify(copy)}
 function trackTaskChanges(){
  if(!currentUser)return;
