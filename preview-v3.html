@@ -147,8 +147,9 @@ async function loadAccountData(){
   saveLocalOnly();render();
   await flushTaskChanges(uid);
   await writeCloudSnapshot(uid);
-  setSyncLabel('Tarefas sincronizadas com a nuvem');
- }catch(err){console.error('Falha na sincronização inicial:',err);setSyncLabel('Falha na nuvem: dados locais preservados')}
+  const probe=remoteRows.find(r=>r.task?.name==='TESTE V23 TABLET'&&!r.deleted);
+  setSyncLabel('Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta'));
+ }catch(err){console.error('Falha na sincronização inicial:',err);setSyncLabel('Erro ao ler nuvem: '+(err.message||String(err)).slice(0,110))}
 }
 
 let dl=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());$('todayDate').textContent=dl[0].toUpperCase()+dl.slice(1);$('taskDate').value=today();
