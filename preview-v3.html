@@ -85,6 +85,8 @@ input:focus,select:focus{border-color:#7560e8;box-shadow:0 0 0 3px #7560e815}
 </div></nav><div class="toast" id="toast"></div><div id="reminderBanner" class="reminder-banner hidden" role="status" aria-live="polite"><div><strong>⏰ Lembrete</strong><div id="reminderText"></div></div><button id="dismissReminder" type="button" aria-label="Fechar lembrete">×</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+let mdoServiceWorkerReady=null;
+if('serviceWorker' in navigator){mdoServiceWorkerReady=navigator.serviceWorker.register('./sw.js').then(reg=>{console.info('[MDO] Service Worker pronto:',reg.scope);return reg}).catch(err=>{console.warn('[MDO] Service Worker indisponível:',err);return null})}
 const SUPABASE_URL="https://rbyfoimvxfqahuaxlbgj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_K96iEKofLWlbWNthgkC__Q_0pDHiGox";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
