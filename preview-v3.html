@@ -78,15 +78,42 @@ input:focus,select:focus{border-color:#7560e8;box-shadow:0 0 0 3px #7560e815}
 <section id="view-goals" class="view"><div class="section-head"><h2>Minhas metas</h2></div><div class="panel"><form id="goalForm"><input id="goalName" placeholder="Ex.: Ler 12 livros este ano" maxlength="90" required><div class="form-actions"><button class="primary">Adicionar meta</button></div></form><div id="goalList" style="margin-top:10px"></div></div></section>
 <section id="view-reports" class="view"><div class="section-head"><h2>Relatório semanal</h2><span class="muted">Últimos 7 dias</span></div><div class="panel"><div class="stats"><div class="stat"><b id="weekDone">0</b><small>Concluídas</small></div><div class="stat"><b id="weekTotal">0</b><small>Planejadas</small></div><div class="stat"><b id="weekRate">0%</b><small>Conclusão</small></div></div><div id="reportBars" style="margin-top:18px"></div><p class="note">O relatório considera as tarefas cadastradas neste aparelho.</p></div></section>
 <section id="view-backup" class="view"><div class="section-head"><h2>Backup dos dados</h2></div><div class="panel"><p style="font-size:14px;line-height:1.5;margin-top:0">Salve uma cópia das suas tarefas, hábitos, metas e marcações. Se trocar de aparelho ou navegador, você poderá importar o arquivo novamente.</p><div class="backup-actions"><button class="primary" id="exportBackup">Exportar backup</button><button class="secondary" id="importBackup">Importar backup</button></div><input id="backupFile" type="file" accept="application/json,.json" class="hidden"><p class="note">O backup é manual. Guarde o arquivo em local seguro. Os dados continuam armazenados localmente e não são enviados para um servidor.</p></div></section>
+<section id="view-notifications" class="view"><div class="section-head"><h2>Notificações</h2></div><div class="panel"><p style="font-size:14px;line-height:1.5;margin-top:0">Ative os avisos neste aparelho para receber lembretes mesmo quando o aplicativo estiver fechado. Você pode desativar nas configurações do aparelho.</p><button class="primary" id="enablePushBtn" type="button" onclick="window.mdoEnablePush()">Ativar notificações neste aparelho</button><p class="note" id="pushStatus" role="status" aria-live="polite">Ainda não ativadas neste aparelho.</p></div></section>
 <p class="note" id="syncStatus">Conta conectada. Preparando sincronização segura...</p>
 </main></div>
 <nav class="tabs"><div class="tabbar">
-<button class="tab active" data-view="home"><span class="ico">⌂</span>Início</button><button class="tab" data-view="week"><span class="ico">▦</span>Semana</button><button class="tab" data-view="habits"><span class="ico">✓</span>Hábitos</button><button class="tab" data-view="goals"><span class="ico">◎</span>Metas</button><button class="tab" data-view="reports"><span class="ico">▥</span>Relatórios</button><button class="tab" data-view="backup"><span class="ico">☁</span>Backup</button>
+<button class="tab active" data-view="home"><span class="ico">⌂</span>Início</button><button class="tab" data-view="week"><span class="ico">▦</span>Semana</button><button class="tab" data-view="habits"><span class="ico">✓</span>Hábitos</button><button class="tab" data-view="goals"><span class="ico">◎</span>Metas</button><button class="tab" data-view="reports"><span class="ico">▥</span>Relatórios</button><button class="tab" data-view="backup"><span class="ico">☁</span>Backup</button><button class="tab" data-view="notifications"><span class="ico">🔔</span>Avisos</button>
 </div></nav><div class="toast" id="toast"></div><div id="reminderBanner" class="reminder-banner hidden" role="status" aria-live="polite"><div><strong>⏰ Lembrete</strong><div id="reminderText"></div></div><button id="dismissReminder" type="button" aria-label="Fechar lembrete">×</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 let mdoServiceWorkerReady=null;
 if('serviceWorker' in navigator){mdoServiceWorkerReady=navigator.serviceWorker.register('./sw.js').then(reg=>{console.info('[MDO] Service Worker pronto:',reg.scope);return reg}).catch(err=>{console.warn('[MDO] Service Worker indisponível:',err);return null})}
+const MDO_VAPID_PUBLIC_KEY="BEcJqgyuMgZSuTZLyem34IOIQzWQ43qzVQGznkwKNlJsVwubUzrho-JNjH9qyDmPdbTeVIeTBHQ7vej_p80H79g";
+function mdoUrlBase64ToUint8Array(base64String){const padding='='.repeat((4-base64String.length%4)%4),base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/'),raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))}
+window.mdoEnablePush=async function(){
+ const button=$('enablePushBtn'),status=$('pushStatus');
+ if(!currentUser){status.textContent='Entre na sua conta para ativar os avisos.';return}
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){status.textContent='Este navegador não oferece suporte a notificações Push.';return}
+ button.disabled=true;button.textContent='Ativando...';status.textContent='Solicitando permissão para avisar...';
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('Permissão não concedida. Autorize as notificações nas configurações do navegador.');
+  const reg=await (mdoServiceWorkerReady||navigator.serviceWorker.ready);
+  let subscription=await reg.pushManager.getSubscription();
+  if(!subscription)subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:mdoUrlBase64ToUint8Array(MDO_VAPID_PUBLIC_KEY)});
+  const json=subscription.toJSON(),keys=json.keys||{};
+  if(!json.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador não retornou os dados necessários da inscrição.');
+  const row={user_id:currentUser.id,endpoint:json.endpoint,p256dh:keys.p256dh,auth_key:keys.auth};
+  const {data:existing,error:findError}=await supabaseClient.from('mdo_push_subscriptions').select('id').eq('user_id',currentUser.id).eq('endpoint',json.endpoint).maybeSingle();
+  if(findError)throw findError;
+  const result=existing?.id
+   ?await supabaseClient.from('mdo_push_subscriptions').update(row).eq('id',existing.id)
+   :await supabaseClient.from('mdo_push_subscriptions').insert(row);
+  if(result.error)throw result.error;
+  status.textContent='Notificações autorizadas e aparelho registrado. O envio automático será ativado na próxima etapa.';
+  button.textContent='Notificações ativadas';
+ }catch(err){console.error('[MDO Push]',err);status.textContent=err.message||'Não foi possível ativar as notificações.';button.textContent='Tentar novamente';button.disabled=false}
+};
 const SUPABASE_URL="https://rbyfoimvxfqahuaxlbgj.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_K96iEKofLWlbWNthgkC__Q_0pDHiGox";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
