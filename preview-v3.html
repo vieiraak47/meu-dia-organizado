@@ -104,9 +104,9 @@ async function loadAccountData(){
  pendingTaskIds=new Set();
  filter='all';selectedWeek=today();render();setSyncLabel('Conectando à nuvem...');
  try{
-  const [{data:legacy,error:legacyError},{data:rows,error:rowsError}]=await Promise.all([
+  const [{data:legacy,error:legacyError},{data:rows,error:rowsError,count:visibleTaskCount}]=await Promise.all([
    supabaseClient.from('user_data').select('data,updated_at').eq('user_id',uid).maybeSingle(),
-   supabaseClient.from('user_tasks').select('task_id,task,deleted,updated_at').eq('user_id',uid)
+   supabaseClient.from('user_tasks').select('task_id,task,deleted,updated_at',{count:'exact'}).eq('user_id',uid).order('updated_at',{ascending:false}).range(0,999)
   ]);
   if(legacyError)throw legacyError;if(rowsError)throw rowsError;
   if(currentUser?.id!==uid)return;
@@ -148,7 +148,8 @@ async function loadAccountData(){
   await flushTaskChanges(uid);
   await writeCloudSnapshot(uid);
   const probe=remoteRows.find(r=>r.task?.name==='TESTE V23 TABLET'&&!r.deleted);
-  window.mdoTaskDiagnostic='ID da sessão: '+uid+' · Leitura da nuvem: '+remoteRows.length+' tarefas'+(probe?' · TESTE V23 TABLET recebido':' · TESTE V23 TABLET não veio na consulta');
+  const remoteNames=remoteRows.filter(r=>!r.deleted).map(r=>String(r.task?.name||'sem nome')).slice(0,12).join(', ');
+  window.mdoTaskDiagnostic='ID da sessão: '+uid+' · Linhas visíveis: '+remoteRows.length+' / total RLS: '+(visibleTaskCount??'indisponível')+' · Ativas: '+remoteRows.filter(r=>!r.deleted).length+' · TESTE V23: '+(probe?'recebido':'ausente')+' · Nomes: '+remoteNames;
   setSyncLabel('Conta conectada');
  }catch(err){console.error('Falha na sincronização inicial:',err);setSyncLabel('Erro ao ler nuvem: '+(err.message||String(err)).slice(0,110))}
 }
